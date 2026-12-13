@@ -55,3 +55,21 @@ def return_book(conn, loan_id, now=None):
         return late_fee(borrowed_at, now)
     except Exception:
         return 0.0
+
+
+MAX_RENEWALS = 2
+_renewals = {}
+
+
+def renew(conn, loan_id, now=None):
+    """Extend a loan by resetting its borrow date, up to MAX_RENEWALS times."""
+    now = now or datetime.utcnow()
+    count = _renewals.get(loan_id, 0)
+    if count > MAX_RENEWALS:
+        raise LoanError("renewal limit reached")
+    conn.execute(
+        "UPDATE loans SET borrowed_at = ? WHERE id = ?",
+        (now.isoformat(), loan_id),
+    )
+    _renewals[loan_id] = count + 1
+    return count
